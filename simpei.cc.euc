@@ -1,0 +1,450 @@
+#include &lt;algorithm>
+#include &lt;vector>
+#include &lt;ext/hash_map>
+#include &lt;iostream>
+#include &lt;sstream>
+#include &lt;fstream>
+#include &lt;string>
+using namespace std;
+using __gnu_cxx::hash_map;
+
+enum Color {
+  RED=0,
+  EMPTY=1,
+  BLUE=2,
+};
+
+ostream& operator&lt;&lt;(ostream& os,Color const& color){
+  if(color==RED) return os &lt;&lt; '+';
+  else if(color==BLUE) return os &lt;&lt; '-';
+  return os &lt;&lt; '.';
+}
+
+istream& operator>>(istream& is,Color & color){
+  string s;
+  is >> s;
+  if(s == "-") color=BLUE;
+  else if(s == "+") color=RED;
+  else color=EMPTY;
+  return is;
+}
+
+typedef long long PackedState;
+namespace __gnu_cxx
+{
+  template&lt;> struct hash&lt;PackedState>
+  { size_t operator()(PackedState __x) const { return __x; } };
+}
+
+class Dir {
+public:
+  static const int dx[4];
+  static const int dy[4];
+};
+const int Dir::dx[4]={1,1,0,-1};
+const int Dir::dy[4]={0,1,1,1};
+
+// ’¼ê’ÈÖ’¤òRED’¤È’¤·’¤Æ’¸«’¤¿’¶É’ÌÌ
+struct State {
+  Color board[25];
+  void init(PackedState val){
+    for(int i=0;i&lt;25;i++)
+      board[i]=static_cast&lt;Color>((val>>(i*2))&3);
+  }
+  State(Color b[25]){
+    for(int i=0;i&lt;25;i++)
+      board[i]=b[i];
+  }
+  State(PackedState val){
+    init(val);
+  }
+  State(){
+    for(int i=0;i&lt;25;i++)
+      board[i]=EMPTY;
+    // ’¥ë’¡¼’¥ë’¤ò’ÊÑ’¹¹’¤¹’¤ë’¡¥
+    //    board[5]=BLUE;
+  }
+  State(const char *s);
+  void rot90(int from,int n){
+    int size=n*n;
+    Color b[size];
+    for(int j=0;j&lt;n;j++)
+      for(int i=0;i&lt;n;i++)
+	b[j*n+i]=board[from+i*n+(n-1-j)];
+    for(int k=0;k&lt;size;k++)
+      board[from+k]=b[k];
+  }
+  void rot90(){
+    rot90(0,4);
+    rot90(16,3);
+  }
+  void rev(int from,int n){
+    int size=n*n;
+    Color b[size];
+    for(int j=0;j&lt;n;j++)
+      for(int i=0;i&lt;n;i++)
+	b[j*n+i]=board[from+(n-1-j)*n+i];
+    for(int k=0;k&lt;size;k++)
+      board[from+k]=b[k];
+  }
+  void rev(){
+    rev(0,4);
+    rev(16,3);
+  }
+  int nStones(){
+    int count=0;
+    for(int k=0;k&lt;25;k++)
+      if(board[k]!=EMPTY)count++;
+    return count;
+  }
+  PackedState pack() const{
+    PackedState val=0ll;
+    for(int i=0;i&lt;25;i++)
+      val|= static_cast&lt;PackedState>(board[i]) &lt;&lt; (i*2);
+    return val;
+  }
+  void revColor(){
+    for(int k=0;k&lt;25;k++)
+      board[k]=static_cast&lt;Color>(2-board[k]);
+  }
+  int countRed(int x, int y,int dx,int dy,int from, int n){
+    int ret=0;
+    x+=dx; y+=dy;
+    while(0&lt;=x && 0&lt;=y && x&lt;n && y&lt;n){
+      int k=from+y*n+x;
+      if(board[k]!=RED) break;
+      ret++;
+      x+=dx; y+=dy;
+    }
+    return ret;
+  }
+  bool canWin(int k){
+    if(board[k]!=EMPTY) return false;
+    if(k&lt;16){
+      int x=k%4, y=k/4;
+      for(int i=0;i&lt;4;i++)
+	if(countRed(x,y,Dir::dx[i],Dir::dy[i],0,4)+
+	   countRed(x,y,-Dir::dx[i],-Dir::dy[i],0,4)==2)
+	  return true;
+    }
+    else{
+      int x=(k-16)%3, y=(k-16)/3;
+      for(int i=0;i&lt;4;i++)
+	if(countRed(x,y,Dir::dx[i],Dir::dy[i],16,3)+countRed(x,y,-Dir::dx[i],-Dir::dy[i],16,3)==2)
+	  return true;
+    }
+    return false;
+  }
+  bool canWinByMove(int k){
+    board[k]=EMPTY;
+    if(k&lt;16){
+      int x=k%4, y=k/4;
+      if(x>0 && y>0 && canWin(16+(y-1)*3+(x-1))) goto returntrue;
+      if(x&lt;3 && y>0 && canWin(16+(y-1)*3+x)) goto returntrue;
+      if(y&lt;3 && x>0 && canWin(16+y*3+(x-1))) goto returntrue;
+      if(y&lt;3 && x&lt;3 && canWin(16+y*3+x)) goto returntrue;
+    }
+    else{
+      int x=(k-16)%3, y=(k-16)/3;
+      if(canWin(y*4+x)) goto returntrue;
+      if(canWin(y*4+x+1)) goto returntrue;
+      if(canWin((y+1)*4+x)) goto returntrue;
+      if(canWin((y+1)*4+x+1)) goto returntrue;
+    }
+    board[k]=RED; return false;
+  returntrue:    
+    board[k]=RED; return true;
+  }
+  bool canWin(){
+    if(nStones()&lt;8){
+      for(int k=0;k&lt;25;k++)
+	if(board[k]==EMPTY && canWin(k)) return true;
+    }
+    else{
+      for(int k=0;k&lt;25;k++)
+	if(board[k]==RED && canWinByMove(k)) return true;
+    }
+    return false;
+  }
+  PackedState normalize(){
+    PackedState val=pack();
+    rot90(); val=min(val,pack());
+    rot90(); val=min(val,pack());
+    rot90(); val=min(val,pack());
+    rot90();
+    rev(); val=min(val,pack());
+    rot90(); val=min(val,pack());
+    rot90(); val=min(val,pack());
+    rot90(); val=min(val,pack());
+    rot90(); rev();
+    return val;
+  }
+  void nextWithDrops(vector&lt;PackedState>& nexts,State &newState,int k,int count){
+    if(count==0)
+      nexts.push_back(newState.normalize());
+    else if(k&lt;25){
+      if(board[k]==EMPTY && newState.board[k]!=BLUE){
+	newState.board[k]=RED;
+	nextWithDrops(nexts,newState,k+1,count-1);
+	newState.board[k]=EMPTY;
+      }
+      nextWithDrops(nexts,newState,k+1,count);
+    }
+  }
+  // BLUE’¤Ç...
+  int flip(int x0, int y0, int dx,int dy, int from,int n){
+    int x=x0+dx, y=y0+dy;
+    while(0&lt;=x && 0&lt;=y && x&lt;n && y&lt;n){
+      int k=from+y*n+x;
+      if(board[k]==BLUE){
+	int count=0;
+	x-=dx; y-=dy;
+	while(x!=x0 || y!=y0){
+	  int k=from+y*n+x;
+	  board[k]=EMPTY;
+	  count++;
+	  x-=dx; y-=dy;
+	}
+	return count;
+      }
+      else if(board[k]==EMPTY) return 0;
+      x+=dx; y+=dy;
+    }
+    return 0;
+  }
+  // k’¤ò
+  int flip(int k,int dx, int dy){
+    if(k&lt;16) return flip(k%4,k/4,dx,dy,0,4);
+    else return flip((k-16)%3,(k-16)/3,dx,dy,0,3);
+  }
+  // check removable stones
+  void nextDrops(vector&lt;PackedState>& nexts,int k){
+    if(board[k]!=EMPTY) return;
+    State newState(*this);
+    newState.revColor();
+    newState.board[k]=BLUE;
+    int count=0;
+    for(int i=0;i&lt;4;i++){
+      count+=newState.flip(k,Dir::dx[i],Dir::dy[i]);
+      count+=newState.flip(k,-Dir::dx[i],-Dir::dy[i]);
+    }
+    nextWithDrops(nexts,newState,0,count);
+  }
+  void nextDrops(vector&lt;PackedState>& nexts){
+    for(int k=0;k&lt;25;k++)
+      if(board[k]==EMPTY) nextDrops(nexts,k);
+  }
+  void nextMoves(vector&lt;PackedState>& nexts,int k){
+    board[k]=EMPTY;
+    if(k&lt;16){
+      int x=k%4, y=k/4;
+      if(x>0 && y>0) nextDrops(nexts,16+(y-1)*3+(x-1));
+      if(x&lt;3 && y>0) nextDrops(nexts,16+(y-1)*3+x);
+      if(y&lt;3 && x>0) nextDrops(nexts,16+y*3+(x-1));
+      if(y&lt;3 && x&lt;3) nextDrops(nexts,16+y*3+x);
+    }
+    else{
+      int x=(k-16)%3, y=(k-16)/3;
+      nextDrops(nexts,y*4+x);
+      nextDrops(nexts,y*4+x+1);
+      nextDrops(nexts,(y+1)*4+x);
+      nextDrops(nexts,(y+1)*4+x+1);
+    }
+    board[k]=RED;
+  }
+  void nextMoves(vector&lt;PackedState>& nexts){
+    for(int k=0;k&lt;25;k++)
+      if(board[k]==RED) nextMoves(nexts,k);
+  }
+  void nextStates(vector&lt;PackedState>& nexts){
+    if(nStones()&lt;8) return nextDrops(nexts);
+    else return nextMoves(nexts);
+  }
+};
+istream& operator>>(istream& is,State & state){
+  for(int y=0;y&lt;3;y++){
+    for(int x=0;x&lt;4;x++) is >> state.board[y*4+x];
+    for(int x=0;x&lt;3;x++) is >> state.board[16+y*3+x];
+  }
+  for(int x=0;x&lt;4;x++) is >> state.board[3*4+x];
+  return is;
+}
+State::State(const char *s){
+  istringstream iss(s);
+  iss >> *this;
+}
+ostream& operator&lt;&lt;(ostream& os,State const& state){
+  for(int y=0;y&lt;3;y++){
+    for(int x=0;x&lt;4;x++) os &lt;&lt; state.board[y*4+x] &lt;&lt; ' ';
+    os &lt;&lt; endl &lt;&lt; ' ';
+    for(int x=0;x&lt;3;x++) os &lt;&lt; state.board[16+y*3+x] &lt;&lt; ' ';
+    os &lt;&lt; endl;
+  }
+  for(int x=0;x&lt;4;x++) os &lt;&lt; state.board[3*4+x] &lt;&lt; ' ';
+  return os &lt;&lt; endl &lt;&lt; ' ';
+}
+
+
+struct StateTable{
+  vector&lt;PackedState> allState;
+  vector&lt;char> winOrLose;
+  vector&lt;vector&lt;int> > allNexts;
+  int s2i(hash_map&lt;PackedState,int>& s2iMap,PackedState const& s){
+    hash_map&lt;PackedState,int>::iterator it=s2iMap.find(s);
+    if(it!=s2iMap.end())
+      return it->second;
+    int index=allState.size();
+    allState.push_back(s);
+    winOrLose.push_back(0); // unknown
+    allNexts.push_back(vector&lt;int>());
+    s2iMap[s]=index;
+    return index;
+  }
+  void make(){
+    hash_map&lt;PackedState,int> s2iMap;
+    State initialState;
+    s2i(s2iMap,initialState.normalize());
+    int lastSize=0;
+    for(size_t i=0;i&lt;allState.size();i++){
+      State state(allState[i]);
+      if(lastSize!=state.nStones()){
+	cerr &lt;&lt; lastSize &lt;&lt; " -> " &lt;&lt; state.nStones() &lt;&lt; " @ " &lt;&lt; i &lt;&lt; endl;
+	lastSize=state.nStones();
+      }
+#if 0
+      if((i%10000)==0){
+	cerr &lt;&lt; i &lt;&lt; " : " &lt;&lt; state.nStones() &lt;&lt; endl;
+      }
+      if(state.canWin()){
+	if((i%1000)==0)
+	  cerr &lt;&lt; state &lt;&lt; endl;
+	winOrLose[i]=1; // win
+	continue;
+      }
+#endif
+      vector&lt;PackedState> nexts;
+      state.nextStates(nexts);
+      for(size_t j=0;j&lt;nexts.size();j++){
+	int index=s2i(s2iMap,nexts[j]);
+	allNexts[i].push_back(index);
+      }
+    }
+    cerr &lt;&lt; "allState=" &lt;&lt; allState.size() &lt;&lt; endl;
+    // 
+    for(int nmoves=1;;nmoves++){
+      int changed=0;
+      if((nmoves%2)==1){ // ’¤É’¤¦’¤ä’¤Ã’¤Æ’¤â’Éé’¤±’¤Î’¥Ñ’¥¿’¡¼’¥ó
+	for(size_t i=0; i&lt; winOrLose.size(); i++){
+	  if(winOrLose[i]!=0) continue;
+	  for(size_t j=0;j&lt;allNexts[i].size();j++)
+	    if(winOrLose[allNexts[i][j]]!=1) goto trynext;
+	  winOrLose[i]= -1;
+	  changed++;
+	trynext:;
+	}
+      }
+      else{
+	for(size_t i=0; i&lt; winOrLose.size(); i++){
+	  if(winOrLose[i]!=0) continue;
+	  for(size_t j=0;j&lt;allNexts[i].size();j++)
+	    if(winOrLose[allNexts[i][j]]==-1){
+	      winOrLose[i]= 1;
+	      changed++;
+	      break;
+	    }
+	}
+      }
+      cerr &lt;&lt; "nmoves=" &lt;&lt; nmoves &lt;&lt; ",changed=" &lt;&lt; changed &lt;&lt; endl;
+      if(changed==0)break;
+    }
+  }
+  void showState(ostream& os,int index){
+    State state(allState[index]);
+    os &lt;&lt; "-----------------" &lt;&lt; endl;
+    os &lt;&lt; state &lt;&lt; endl;
+    os &lt;&lt; static_cast&lt;int>(winOrLose[index]) &lt;&lt; endl;
+  }
+  void putC(ostream &ofs,char val){
+    ofs.put(val);
+  }
+  void putI(ostream &ofs,int val){
+    putC(ofs,static_cast&lt;char>((val>>24)&0xff));
+    putC(ofs,static_cast&lt;char>((val>>16)&0xff));
+    putC(ofs,static_cast&lt;char>((val>>8)&0xff));
+    putC(ofs,static_cast&lt;char>(val&0xff));
+  }
+  void putLL(ostream &ofs,long long val){
+    putI(ofs,static_cast&lt;int>((val>>32ll)&0xffffffffll));
+    putI(ofs,static_cast&lt;int>(val&0xffffffffll));
+  }
+  char getC(istream & is){
+    char val;
+    is.get(val);
+    return val;
+  }
+  int getI(istream& is){
+    int val=((getC(is)&0xff)&lt;&lt;24);
+    val|=(getC(is)&0xff)&lt;&lt;16;
+    val|=(getC(is)&0xff)&lt;&lt;8;
+    val|=getC(is)&0xff;
+    return val;
+  }
+  long long getLL(istream& is){
+    long long val=(getI(is)&0xffffffffll)&lt;&lt;32ll;
+    val|=(getI(is)&0xffffffffll);
+    return val;
+  }
+  void save(char * filename){
+    ofstream ofs(filename);
+    putLL(ofs,allState.size());
+    for(size_t i=0;i&lt;allState.size();i++)
+      putLL(ofs,allState[i]);
+    for(size_t i=0;i&lt;winOrLose.size();i++)
+      putC(ofs,winOrLose[i]);
+    for(size_t i=0;i&lt;allNexts.size();i++){
+      putI(ofs,static_cast&lt;int>(allNexts[i].size()));
+      for(size_t j=0;j&lt;allNexts[i].size();j++)
+	putI(ofs,allNexts[i][j]);
+    }
+  }
+  void load(char * filename){
+    ifstream ifs(filename);
+    size_t size=static_cast&lt;size_t>(getLL(ifs));
+    cerr &lt;&lt; "size=" &lt;&lt; size &lt;&lt; endl;
+    allState.resize(size);
+    winOrLose.resize(size);
+    allNexts.resize(size);
+    for(size_t i=0;i&lt;size;i++)
+      allState[i]=getLL(ifs);
+    cerr &lt;&lt; "done allState=" &lt;&lt; size &lt;&lt; endl;
+    for(size_t i=0;i&lt;size;i++)
+      winOrLose[i]=getC(ifs);
+    cerr &lt;&lt; "done winOrLose=" &lt;&lt; size &lt;&lt; endl;
+    size_t maxsize=0;
+    for(size_t i=0;i&lt;size;i++){
+      size_t size1=static_cast&lt;size_t>(getI(ifs));
+      allNexts[i].resize(size1);
+      for(size_t j=0;j&lt;size1;j++)
+	allNexts[i][j]=getI(ifs);
+      if(size1>maxsize){
+	cerr &lt;&lt; size1 &lt;&lt; endl;
+	showState(cerr,i);
+	maxsize=size1;
+      }
+    }
+  }
+};
+
+int main(int ac,char **ag)
+{
+  StateTable stateTable;
+#if 1
+  stateTable.make();
+  stateTable.save("simpei.dat");
+#else
+  stateTable.load("simpei.dat");
+#endif
+  for(int i=0;i&lt;100;i++)
+    stateTable.showState(cout,i);
+}
+

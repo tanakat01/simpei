@@ -1,0 +1,35 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"> 
+<html lang="ja">
+<head>
+<META HTTP-EQUIV="CONTENT-TYPE" CONTENT="text/html; charset=utf-8">
+<link rel=stylesheet href="default.css">
+<title> ボードゲームSIMPEIを解くプログラム </title>
+</head>
+<body>
+<h1> ボードゲームSIMPEIを解くプログラム</h1>
+<h3 align=right>  田中哲朗  </h3>
+<hr>
+株式会社バンダイの発売している<a href="http://www.asovision.com/simpei/">瞬間決着ゲームシンペイ</a>という
+ゲームを後退解析(retrograde analysis)で解くプログラムを作りました．
+Opteron 252(2.6GHz), memory 12GBのマシンで実行したところ，12分で計算が終わ
+り，このゲームが先手必敗であることがわかりました．
+<hr>
+<h2><a href="simpei.html">局面検索アプレット</a></h2>
+任意の(駒数がそれぞれ4以下で駒数の差が1以下)の局面から最善の手
+<ul>
+<li> 勝ち局面では一番手数が短い勝ち手
+<li> 負け局面では一番手数が長い負け手
+<li> 引き分け局面では適当な引き分け手
+</ul>
+を検索するアプレットです．
+<p>
+<hr>
+<h2>ゲーム情報学研究会での発表について</h2>
+ 2006年3月7日に開催された<a href="http://www.ipsj.or.jp/09sig/kaikoku/2005/GI15.html">第15回ゲーム情報学研究会</a>で発表した際の<a href="20060307-rev.pdf">資料</a>と，<a href="20060307-rev.key.pdf">プレゼンテーション資料</a>を置きます．資料に関しては，原稿提出後に見つかった数字の誤りを訂正したものになっています．
+<hr>
+<h2>プログラム</h2>
+<a href="simpei.tar.gz">プログラム</a>を公開します．説明は書かれていないので，as isで使って下さい．
+<p><a href="https://github.com/tanakat01/simpei/releases/download/data-archive/playtable.dat">局面データ（playtable.dat）</a>もダウンロードできます。</p>
+<hr>
+</body>
+</html>
